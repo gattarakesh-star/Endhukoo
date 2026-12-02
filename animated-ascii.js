@@ -212,9 +212,10 @@
       if (grid[gr] && grid[gr][gc]) bg.skip[r * bg.cols + c] = 1;
     }
 
-    // Stretch the tones so the darkest 3% and brightest 3% use the full ramp.
+    // Stretch the tones so the darkest 2% and brightest 2% use the full ramp.
+    // A slightly wider stretch keeps a low-key photo from collapsing into black.
     const sorted = cells.map((k) => k.lum).sort((a, b) => a - b);
-    const lo = sorted[Math.floor(sorted.length * 0.03)] || 0, hi = sorted[Math.floor(sorted.length * 0.97)] || 1;
+    const lo = sorted[Math.floor(sorted.length * 0.02)] || 0, hi = sorted[Math.floor(sorted.length * 0.98)] || 1;
     for (const k of cells) if (!k.hand) k.lum = clamp((k.lum - lo) / (hi - lo || 1), 0, 1);
 
     // Feather: how many cells each character is from the background (or the photo's edge).
@@ -321,18 +322,22 @@
     document.body.dataset.theme = theme;
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
-      // High contrast: shadows thin out, skin and highlights become bright solid glyphs.
-      const n = clamp(((theme === "dark" ? lum : 1 - lum) - 0.04) / 0.92, 0, 1);
+      // Lift the midtones. The portrait is low-key, so plain linear mapping turns
+      // the face into a dark mass; a gentle gamma and an ink floor keep detail
+      // readable while the brightest highlights still bloom.
+      const isDark = theme === "dark";
+      const n = isDark ? clamp((lum - 0.02) / 0.96, 0, 1) : clamp((1 - lum - 0.04) / 0.92, 0, 1);
+      const tone = Math.pow(n, isDark ? 0.78 : 0.85);
       // Dark hair still gets light strokes; edge characters get lighter so the outline dissolves.
-      const ink = (0.2 + 0.8 * Math.pow(n, 0.85)) * (0.45 + 0.55 * cell.fade);
+      const ink = (isDark ? 0.34 + 0.66 * tone : 0.2 + 0.8 * tone) * (0.45 + 0.55 * cell.fade);
       cell.ink = ink;
       cell.ch = cell.wisp || RAMP[clamp(Math.round(ink * (RAMP.length - 1)), 0, RAMP.length - 1)];
 
       // Colour: the photo's own colour, a little more saturated, at the brightness of the tone.
-      const grey = (R + G + B) / 3, sat = 1.35;
+      const grey = (R + G + B) / 3, sat = 1.4;
       let r = grey + (R - grey) * sat, g = grey + (G - grey) * sat, b = grey + (B - grey) * sat;
       const m = Math.max(r, g, b, 1);
-      const value = theme === "dark" ? 120 + ink * 135 : 110 - ink * 100;
+      const value = theme === "dark" ? 142 + ink * 108 : 110 - ink * 100;
       r = clamp((r / m) * value, 0, 255) | 0; g = clamp((g / m) * value, 0, 255) | 0; b = clamp((b / m) * value, 0, 255) | 0;
       cell.color = `rgb(${r},${g},${b})`;
     }
@@ -408,6 +413,7 @@
     }
 
     drawBackdrop(t, motion, dark);
+    drawStageGlow(dark);
 
     // Camera: starts close on the eyes and pulls back during the reveal,
     // then keeps a slow drift and gentle push-in.
@@ -433,7 +439,7 @@
     // Soft spotlight under the cursor.
     if (pres > 0.01) {
       const spot = ctx.createRadialGradient(mx, my, 0, mx, my, R * 1.3);
-      spot.addColorStop(0, dark ? `rgba(255,255,255,${0.12 * pres})` : `rgba(255,255,255,${0.5 * pres})`);
+      spot.addColorStop(0, dark ? `rgba(255,240,220,${0.17 * pres})` : `rgba(255,255,255,${0.5 * pres})`);
       spot.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = spot;
       ctx.fillRect(mx - R * 1.3, my - R * 1.3, R * 2.6, R * 2.6);
@@ -585,12 +591,35 @@
     ctx.restore();
   }
 
+  // Warm light pooled behind the portrait. A low-key photo otherwise sinks into
+  // the black room; this gives the subject a stage to stand on and makes the
+  // bright glyphs feel lit rather than merely switched on.
+  function drawStageGlow(dark) {
+    const face = settings.face || { x: 0.5, y: 0.42 };
+    const cx = offsetX + face.x * cols * cellW;
+    const cy = offsetY + face.y * rows * cellH;
+    const r = Math.max(stage.w, stage.h) * 0.62;
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.04, cx, cy, r);
+    if (dark) {
+      glow.addColorStop(0, "rgba(255, 198, 142, 0.20)");
+      glow.addColorStop(0.34, "rgba(214, 140, 94, 0.12)");
+      glow.addColorStop(0.7, "rgba(96, 58, 48, 0.05)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    } else {
+      glow.addColorStop(0, "rgba(255, 246, 230, 0.5)");
+      glow.addColorStop(0.6, "rgba(255, 246, 230, 0.16)");
+      glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    }
+    ctx.fillStyle = glow;
+    ctx.fillRect(stage.x, stage.y, stage.w, stage.h);
+  }
+
   // Faint drifting ASCII "fog" behind the portrait, brighter inside a beam of light.
   function drawBackdrop(t, motion, dark) {
     const S = stage;
     ctx.font = `${bg.h * 0.95}px ${FONT}`;
     ctx.textBaseline = "top";
-    ctx.fillStyle = dark ? "rgb(200,200,200)" : "rgb(90,90,90)";
+    ctx.fillStyle = dark ? "rgb(218,204,188)" : "rgb(90,90,90)";
     const tm = t * motion;
     const fade = smooth(0, 1.5, t);
     for (let r = 0; r < bg.rows; r++) {
@@ -603,9 +632,9 @@
         // Diagonal beam from the top-left corner.
         const u = c / bg.cols, w = r / bg.rows;
         const beam = Math.exp(-Math.pow((u - 0.15 - w * 0.55) * 4.2, 2)) * (1 - w * 0.5);
-        const level = v * (0.35 + beam * 0.9);
-        if (level < 0.26) continue;
-        ctx.globalAlpha = fade * clamp((level - 0.26) * (dark ? 0.9 : 0.6), 0, 0.45);
+        const level = v * (0.38 + beam * 1.05);
+        if (level < 0.24) continue;
+        ctx.globalAlpha = fade * clamp((level - 0.24) * (dark ? 1.1 : 0.6), 0, 0.5);
         ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + c * bg.w, S.y + r * bg.h);
       }
     }
@@ -630,8 +659,8 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.6;
-    ctx.filter = "blur(5px)";
+    ctx.globalAlpha = 0.78;
+    ctx.filter = "blur(6px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
   }
@@ -639,15 +668,15 @@
   // Finishing touches over the whole frame: vignette, film grain, fade from black.
   function drawLens(t, dark) {
     const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
-    const vig = ctx.createRadialGradient(cx, cy, S.h * 0.45, cx, cy, S.w * 0.66);
+    const vig = ctx.createRadialGradient(cx, cy, S.h * 0.52, cx, cy, S.w * 0.7);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.25)");
+    vig.addColorStop(1, dark ? "rgba(0,0,0,0.4)" : "rgba(0,0,0,0.22)");
     ctx.fillStyle = vig;
     ctx.fillRect(S.x, S.y, S.w, S.h);
 
     if (grain) {
       ctx.save();
-      ctx.globalAlpha = dark ? 0.05 : 0.06;
+      ctx.globalAlpha = dark ? 0.038 : 0.06;
       ctx.globalCompositeOperation = "overlay";
       ctx.translate(Math.random() * 160, Math.random() * 160);
       ctx.fillStyle = grain;

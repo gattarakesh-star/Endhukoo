@@ -18,10 +18,10 @@
    ========================================================================= */
 
 window.SITE = {
-  // Opening screen
-  title: "Animated ASCII Portrait",
+  // ✏️  EDIT THE OPENING SCREEN HERE — change these three lines, save, done.
+  title: "Endhuko",
   eyebrow: "A LIVING PORTRAIT",
-  subtitle: "Made of light, characters and a little wind.",
+  subtitle: "A face made of light, characters, and a song.",
 
   // Music. A path on this site, or a full https:// URL.
   // Leave "" to run the portrait in silence (the Enter screen still shows).
