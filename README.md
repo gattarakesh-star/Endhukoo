@@ -5,8 +5,7 @@ breathes, blinks, follows your cursor and its hair moves in the wind. This
 version adds a **song**, a cinematic **Enter** screen, a **music toggle**, and
 is ready to deploy as a static site on **Vercel** — no build step, no libraries.
 
-Original project by [@aiwithaarzoo](https://www.instagram.com/aiwithaarzoo/),
-MIT licensed.
+
 
 ---
 
