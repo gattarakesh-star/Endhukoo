@@ -19,9 +19,8 @@
 
 window.SITE = {
   // ✏️  EDIT THE OPENING SCREEN HERE — change these three lines, save, done.
-  title: "Endhuko",
-  eyebrow: "A LIVING PORTRAIT",
-  subtitle: "A face made of light, characters, and a song.",
+  title: "Caution",
+  subtitle: "u may get smile on ur face🥲..",
 
   // Music. A path on this site, or a full https:// URL.
   // Leave "" to run the portrait in silence (the Enter screen still shows).
