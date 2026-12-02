@@ -20,7 +20,8 @@
 window.SITE = {
   // ✏️  EDIT THE OPENING SCREEN HERE — change these three lines, save, done.
   title: "Caution",
-  subtitle: "u may get smile on ur face🥲..",
+   eyebrow: " ",
+  subtitle: "you may get smile on ur face🥲..",
 
   // Music. A path on this site, or a full https:// URL.
   // Leave "" to run the portrait in silence (the Enter screen still shows).
@@ -28,8 +29,7 @@ window.SITE = {
   volume: 0.55, // 0 = silent, 1 = full
 
   // Small credit link on the opening screen. Set credit to "" to hide it.
-  credit: "@aiwithaarzoo",
-  creditUrl: "https://www.instagram.com/aiwithaarzoo/"
+  
 };
 
 // Your photo. Change this path if you use a different filename or extension.
